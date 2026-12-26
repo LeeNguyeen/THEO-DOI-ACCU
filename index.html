@@ -1,0 +1,130 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Accu VH1">
+<title>Accu VH1</title><style>
+:root{color-scheme:light dark;--bg:#eef1f4;--card:#fff;--ink:#142433;--line:#b9c4cf;--act:#0b5cad;--ok:#17733a;--warn:#a85d00;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1820;--card:#1a2733;--ink:#e8eef4;--line:#405364;--act:#2f7fd0;--ok:#5fca85;--warn:#f0a93c;--bad:#ff7b72}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 12px calc(30px + env(safe-area-inset-bottom))}
+input,select,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:11px;width:100%}
+button{background:var(--act);color:#fff;border:0;font-weight:600;margin-top:10px}button.phu{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px}.tu{display:block;background:var(--card);border-left:6px solid var(--line);padding:10px;margin-top:6px}
+.l0{border-color:var(--ok);--c:var(--ok)}.l1{border-color:var(--warn);--c:var(--warn)}.l2{border-color:var(--bad);--c:var(--bad)}
+small{display:block;opacity:.75}.kq{color:var(--c);font-weight:700}label{display:block;margin-top:10px}
+#anh{display:flex;gap:6px;flex-wrap:wrap}#anh img{width:30%;border-radius:6px}a{color:var(--act)}
+</style></head><body><h2>Accu VH1</h2><div id="app"></div>
+<script>
+const $=id=>document.getElementById(id),app=$('app');
+const REF={7:23,12:14.4,17:12.1,18:11.4,26:9.2,40:7.9};
+const LOAI=['','Lithium 12V-100Ah','Accu kín 12V-100Ah','12V-7Ah','12V-12Ah','12V-17Ah','12V-18Ah','12V-26Ah','12V-40Ah'];
+const TEN=['Đạt','Theo dõi','Không đạt'];
+const now=new Date(),p2=n=>String(n).padStart(2,'0');
+let ky=now.getFullYear()+'-'+p2(now.getMonth()+1),D,url='',tim='',photos=[],gps;
+try{url=localStorage.url||''}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=s=>s.trim().replace(',','.');
+async function api(a,x){
+  const r=await(await fetch(url,{method:'POST',body:JSON.stringify({a,...x})})).json();
+  if(!r.ok)throw Error(r.err);return r.res;
+}
+async function start(){
+  if(!url)return caiDat();
+  app.textContent='Đang tải…';
+  try{D=await api('load');home()}catch(e){caiDat('Không kết nối được: '+e.message)}
+}
+function caiDat(msg=''){
+  app.innerHTML=`<p>${esc(msg)}</p><label>Dán link Apps Script (kết thúc bằng /exec)<input id="u" value="${esc(url)}"></label><button id="ok">Lưu link</button>`;
+  $('ok').onclick=()=>{url=$('u').value.trim();try{localStorage.url=url}catch(e){}start()};
+}
+const rec=(id,k)=>D.ds.find(d=>d.id==id&&d.ky==k);
+const cls=d=>d&&TEN.indexOf(d.ketluan)>=0?'l'+TEN.indexOf(d.ketluan):'';
+function home(){
+  const done=D.tu.filter(t=>rec(t.id,ky)).length;
+  app.innerHTML=`<label>Kỳ đo<input type="month" id="ky" value="${ky}"></label><p>Đã ghi ${done}/${D.tu.length} tủ</p>
+  <input id="tim" placeholder="Tìm tên tủ hoặc địa chỉ" value="${esc(tim)}"><div id="ds"></div>
+  <button id="x">Xuất biên bản Excel</button><div id="link"></div><button class="phu" id="c">Dọn ảnh cũ</button><button class="phu" id="s">Đổi link kết nối</button>`;
+  const list=()=>{
+    $('ds').innerHTML=D.tu.filter(t=>(t.ten+t.diachi).toLowerCase().includes(tim.toLowerCase()))
+    .sort((a,b)=>!!rec(a.id,ky)-!!rec(b.id,ky)).map(t=>{const d=rec(t.id,ky);
+      return `<div class="tu ${cls(d)}" data-id="${t.id}"><b>${esc(t.ten)}</b><small>${esc(t.diachi)}</small><span class="kq">${d?esc(d.ketluan||'Không đo được'):'Chưa đo'}</span></div>`}).join('');
+  };list();
+  $('tim').oninput=e=>{tim=e.target.value;list()};
+  $('ds').onclick=e=>{const c=e.target.closest('.tu');if(c)mo(c.dataset.id)};
+  $('ky').onchange=e=>{if(e.target.value){ky=e.target.value;home()}};
+  $('s').onclick=()=>caiDat();
+  $('x').onclick=e=>busy(e.target,async()=>{const r=await api('xuat',{ky});$('link').innerHTML=`<p><a href="${r.url}" target="_blank">Tải file Excel</a></p>`});
+  $('c').onclick=e=>busy(e.target,async()=>{
+    const {n}=await api('clean',{});
+    if(!n)return alert('Không có ảnh cũ để xóa.');
+    if(confirm(`Xóa ${n} ảnh, giữ 3 đợt gần nhất của mỗi tủ?`)){await api('clean',{confirm:true});D=await api('load');alert('Đã chuyển ảnh vào Thùng rác Drive.')}
+  });
+}
+async function busy(b,f){b.disabled=true;try{await f()}catch(e){alert('Chưa thực hiện được: '+e.message+'. Bấm lại để thử.')}b.disabled=false}
+function mo(id){
+  const t=D.tu.find(x=>x.id==id),d=rec(id,ky)||{},cu=D.ds.filter(x=>x.id==id&&x.ky<ky&&x.r1).sort((a,b)=>b.ky.localeCompare(a.ky))[0]||{};
+  const anh=JSON.parse(d.anh||'[]');photos=[];let reset=false;
+  gps=new Promise(ok=>navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude.toFixed(6),lng=p.coords.longitude.toFixed(6);let a='';try{a=await api('diachi',{lat,lng})}catch(e){}ok([a,lat+', '+lng].filter(Boolean))},()=>ok(['Không lấy được GPS']),{enableHighAccuracy:true,timeout:15000}));
+  const o=(k,n)=>`<label>${n}<input inputmode="decimal" id="${k}" value="${esc(d[k])}" placeholder="Trước: ${esc(cu[k]||'chưa có')}"></label>`;
+  app.innerHTML=`<button class="phu" id="ve">Về danh sách</button><h3>${esc(t.ten)}</h3><small>${esc(t.diachi)}</small>
+  <label>Loại accu<select id="loai">${LOAI.map(l=>`<option value="${l}" ${l==t.loai?'selected':''}>${l||'Chưa rõ'}</option>`).join('')}</select></label>
+  ${[1,2].map(k=>`<div class="row">${o('r'+k,'Accu '+k+': mΩ')}${o('v'+k,'Điện áp (V)')}</div>`).join('')}
+  <p class="kq" id="kq"></p><button class="phu" id="rs">Đã thay accu, đặt lại số gốc</button>
+  <label>Tình trạng<textarea id="tt">${esc(d.tinhtrang??'Bình thường')}</textarea></label>
+  <label>Chụp hình (đã lưu ${anh.length}/5)<input type="file" id="f" accept="image/*" capture="environment"></label><label>Chọn ảnh từ thư viện (ảnh Timestamp, giữ nguyên dấu)<input type="file" id="tv" accept="image/*" multiple></label><div id="anh"></div>
+  <p>${anh.map((a,i)=>`<a target="_blank" href="https://drive.google.com/file/d/${a}/view">Hình ${i+1}</a>`).join(' ')}</p>
+  <button id="luu">Lưu</button><button class="phu" id="bo">Không đo được kỳ này</button>`;
+  scrollTo(0,0);
+  const xet=()=>{
+    const loai=$('loai').value,ah=+(loai.match(/(\d+)Ah/)||[])[1];let max=-1,thieu=false;
+    for(const k of[1,2]){
+      const r=+num($('r'+k).value),v=+num($('v'+k).value);if(!r&&!v)continue;
+      const goc=ah==100?(reset?0:+t['b'+k]):REF[ah];
+      let m=v<12?2:v<12.6?1:0;
+      if(goc)m=Math.max(m,r>goc*1.5?2:r>goc*1.25?1:0);
+      else if(ah!=100||!(r>0&&r<30))thieu=true;
+      max=Math.max(max,m);
+    }
+    const kl=max<0?'':max==0&&thieu?'Chưa đủ cơ sở':TEN[max];
+    $('kq').textContent=kl;$('kq').className='kq l'+TEN.indexOf(kl);return kl;
+  };
+  app.oninput=xet;xet();
+  $('ve').onclick=home;
+  $('rs').onclick=e=>{reset=true;e.target.textContent='Sẽ lấy số đo này làm số gốc khi bấm Lưu';xet()};
+  const ve=()=>$('anh').innerHTML=photos.map((p,i)=>`<img data-i="${i}" src="data:image/jpeg;base64,${p}">`).join('');
+  $('anh').onclick=e=>{const i=e.target.dataset.i;if(i&&confirm('Bỏ hình này?')){photos.splice(i,1);ve()}};
+  const them=dau=>async e=>{
+   const files=[...e.target.files];e.target.value='';
+   for(const file of files){
+    if(anh.length+photos.length>=5)return alert('Đã đủ 5 hình.');
+    const luc=new Date().toLocaleString('vi-VN'),img=new Image();
+    img.src=URL.createObjectURL(file);await img.decode();
+    const c=document.createElement('canvas'),s=Math.min(1,1600/Math.max(img.width,img.height));
+    c.width=img.width*s;c.height=img.height*s;
+    const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);
+    if(dau){const z=Math.round(c.width/36),lines=[t.ten,luc,...await gps];
+    g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,c.height-z*(lines.length*1.3+.4),c.width,z*(lines.length*1.3+.4));
+    g.fillStyle='#fff';g.font=z+'px sans-serif';
+    lines.forEach((l,i)=>g.fillText(l,z/2,c.height-z*((lines.length-1-i)*1.3+.4),c.width-z));}
+    photos.push(c.toDataURL('image/jpeg',.7).split(',')[1]);URL.revokeObjectURL(img.src);ve();
+   }
+  };
+  $('f').onchange=them(true);$('tv').onchange=them(false);
+  const gui=(b,r,ph)=>busy(b,async()=>{
+    D=await api('save',{id,ky,loai:$('loai').value,reset,photos:ph,rec:r});alert('Đã lưu.');home();
+  });
+  const ngay=()=>p2(new Date().getDate())+'/'+p2(new Date().getMonth()+1)+'/'+new Date().getFullYear();
+  $('luu').onclick=e=>{
+    const r={};for(const k of['r1','v1','r2','v2'])r[k]=num($(k).value);
+    if(!r.r1&&!r.r2)return alert('Chưa nhập số đo.');
+    if(Object.values(r).some(x=>x&&isNaN(x))||!r.r1!=!r.v1||!r.r2!=!r.v2)return alert('Mỗi accu cần đủ nội trở và điện áp, chỉ nhập số.');
+    if((+r.v1>15||+r.v2>15||+r.r1>50||+r.r2>50)&&!confirm('Số đo bất thường. Bạn chắc chắn nhập đúng?'))return;
+    gui(e.target,{...r,ngay:d.r1||d.r2?d.ngay:ngay(),tinhtrang:$('tt').value,ketluan:xet(),ghichu:''},photos);
+  };
+  $('bo').onclick=e=>{
+    if(d.r1||d.r2)return alert('Kỳ này đã có số đo.');
+    const ly=prompt('Lý do không đo được?');if(!ly)return;
+    const g='Chưa đo trong kỳ: '+ly+(cu.ky?' (gần nhất '+(cu.ngay||'kỳ '+cu.ky)+')':'');
+    gui(e.target,{ngay:'',r1:'',v1:'',r2:'',v2:'',tinhtrang:g,ketluan:'',ghichu:g},photos);
+  };
+}
+start();
+</script></body></html>
