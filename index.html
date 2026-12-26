@@ -4,13 +4,18 @@
 <title>Accu VH1</title><style>
 :root{color-scheme:light dark;--bg:#eef1f4;--card:#fff;--ink:#142433;--line:#b9c4cf;--act:#0b5cad;--ok:#17733a;--warn:#a85d00;--bad:#b3261e}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1820;--card:#1a2733;--ink:#e8eef4;--line:#405364;--act:#2f7fd0;--ok:#5fca85;--warn:#f0a93c;--bad:#ff7b72}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 12px calc(30px + env(safe-area-inset-bottom))}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,sans-serif;max-width:1100px;margin:auto;padding:env(safe-area-inset-top) 12px calc(30px + env(safe-area-inset-bottom))}
 input,select,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:11px;width:100%}
 button{background:var(--act);color:#fff;border:0;font-weight:600;margin-top:10px}button.phu{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .row{display:flex;gap:8px}.tu{display:block;background:var(--card);border-left:6px solid var(--line);padding:10px;margin-top:6px}
 .l0{border-color:var(--ok);--c:var(--ok)}.l1{border-color:var(--warn);--c:var(--warn)}.l2{border-color:var(--bad);--c:var(--bad)}
 small{display:block;opacity:.75}.kq{color:var(--c);font-weight:700}label{display:block;margin-top:10px}
 #anh{display:flex;gap:6px;flex-wrap:wrap}#anh img{width:30%;border-radius:6px}a{color:var(--act)}
+.o{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.the{background:var(--card);color:var(--ink);border-top:5px solid var(--c,var(--act));margin:0;text-align:left;font-weight:400}
+.the strong{display:block;font-size:32px;color:var(--c,var(--ink))}.chon{outline:3px solid var(--act)}
+.thanh{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.thanh i{display:block;height:100%;background:var(--ok)}
+#ds{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px}#ds .tu{margin:0;border-radius:8px;cursor:pointer}
 </style></head><body><h2>Accu VH1</h2><div id="app"></div>
 <script>
 const $=id=>document.getElementById(id),app=$('app');
@@ -20,6 +25,8 @@ const TEN=['Đạt','Theo dõi','Không đạt'];
 const now=new Date(),p2=n=>String(n).padStart(2,'0');
 let ky=now.getFullYear()+'-'+p2(now.getMonth()+1),D,url='',tim='',photos=[],gps;
 try{url=localStorage.url||''}catch(e){}
+const h=location.hash.match(/^#s=([\w-]+)$/);if(h)url='https://script.google.com/macros/s/'+h[1]+'/exec';
+function ghiLink(){const m=url.match(/\.com\/macros\/s\/([\w-]+)\/exec/);history.replaceState(null,'',m?'#s='+m[1]:location.pathname)}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=s=>s.trim().replace(',','.');
 async function api(a,x){
@@ -29,7 +36,7 @@ async function api(a,x){
 async function start(){
   if(!url)return caiDat();
   app.textContent='Đang tải…';
-  try{D=await api('load');home()}catch(e){caiDat('Không kết nối được: '+e.message)}
+  try{D=await api('load');ghiLink();home()}catch(e){caiDat('Không kết nối được: '+e.message)}
 }
 function caiDat(msg=''){
   app.innerHTML=`<p>${esc(msg)}</p><label>Dán link Apps Script (kết thúc bằng /exec)<input id="u" value="${esc(url)}"></label><button id="ok">Lưu link</button>`;
@@ -37,20 +44,45 @@ function caiDat(msg=''){
 }
 const rec=(id,k)=>D.ds.find(d=>d.id==id&&d.ky==k);
 const cls=d=>d&&TEN.indexOf(d.ketluan)>=0?'l'+TEN.indexOf(d.ketluan):'';
+function danhGia(loai,x,t,reset){
+  const ah=+(loai.match(/(\d+)Ah/)||[])[1];let max=-1,thieu=false;
+  for(const k of[1,2]){
+    const r=+x['r'+k],v=+x['v'+k];if(!r&&!v)continue;
+    const goc=ah==100?(reset?0:+t['b'+k]):REF[ah];
+    let m=v<12?2:v<12.6?1:0;
+    if(goc)m=Math.max(m,r>goc*1.5?2:r>goc*1.25?1:0);
+    else if(ah!=100||!(r>0&&r<30))thieu=true;
+    max=Math.max(max,m);
+  }
+  return max<0?'':max==0&&thieu?'Chưa đủ cơ sở':TEN[max];
+}
+let loc='all';
 function home(){
-  const done=D.tu.filter(t=>rec(t.id,ky)).length;
-  app.innerHTML=`<label>Kỳ đo<input type="month" id="ky" value="${ky}"></label><p>Đã ghi ${done}/${D.tu.length} tủ</p>
-  <input id="tim" placeholder="Tìm tên tủ hoặc địa chỉ" value="${esc(tim)}"><div id="ds"></div>
-  <button id="x">Xuất biên bản Excel</button><div id="link"></div><button class="phu" id="c">Dọn ảnh cũ</button><button class="phu" id="s">Đổi link kết nối</button>`;
+  const all=D.tu.map(t=>{
+    const d=rec(t.id,ky),m=D.ds.filter(x=>x.id==t.id&&x.ky<=ky&&x.r1).sort((a,b)=>b.ky.localeCompare(a.ky))[0];
+    const kl=m?danhGia(t.loai,m,t):'';
+    return {t,d,m,kl,muc:TEN.indexOf(kl)};
+  });
+  const nhom={all:['Tổng số tủ',()=>true,''],chua:['Chưa đo kỳ này',x=>!x.d,''],bad:['Không đạt',x=>x.muc==2,'l2'],warn:['Theo dõi',x=>x.muc==1,'l1'],ok:['Đạt',x=>x.muc==0,'l0'],khac:['Chưa đủ dữ liệu',x=>x.muc<0,'']};
+  const done=all.filter(x=>x.d&&x.d.r1).length,skip=all.filter(x=>x.d&&!x.d.r1).length;
+  app.innerHTML=`<div class="row"><input type="month" id="ky" value="${ky}" aria-label="Kỳ đo"><input id="tim" placeholder="Tìm tủ, địa chỉ" value="${esc(tim)}"></div>
+  <p><b>Đã đo ${done}/${all.length} tủ</b>${skip?', không đo được '+skip:''}</p><div class="thanh"><i style="width:${done/all.length*100}%"></i></div>
+  <div class="o">${Object.entries(nhom).map(([k,[n,f,c]])=>`<button class="the ${c} ${k==loc?'chon':''}" data-k="${k}"><strong>${all.filter(f).length}</strong>${n}</button>`).join('')}</div>
+  <small>Tình trạng tính theo lần đo gần nhất của mỗi tủ.</small><div id="ds"></div>
+  <div class="o"><button id="x">Xuất biên bản Excel</button><button class="phu" id="c">Dọn ảnh cũ</button><button class="phu" id="cp">Sao chép link cho điện thoại</button><button class="phu" id="s">Đổi link kết nối</button></div><div id="link"></div>`;
   const list=()=>{
-    $('ds').innerHTML=D.tu.filter(t=>(t.ten+t.diachi).toLowerCase().includes(tim.toLowerCase()))
-    .sort((a,b)=>!!rec(a.id,ky)-!!rec(b.id,ky)).map(t=>{const d=rec(t.id,ky);
-      return `<div class="tu ${cls(d)}" data-id="${t.id}"><b>${esc(t.ten)}</b><small>${esc(t.diachi)}</small><span class="kq">${d?esc(d.ketluan||'Không đo được'):'Chưa đo'}</span></div>`}).join('');
+    $('ds').innerHTML=all.filter(nhom[loc][1]).filter(x=>(x.t.ten+x.t.diachi).toLowerCase().includes(tim.toLowerCase()))
+    .sort((a,b)=>!!a.d-!!b.d||b.muc-a.muc).map(({t,d,m,kl,muc})=>`<div class="tu ${muc<0?'':'l'+muc}" data-id="${t.id}"><b>${esc(t.ten)}</b><small>${esc(t.loai||'Chưa rõ loại accu')}</small>
+      <div>${m?[1,2].filter(k=>m['r'+k]).map(k=>`${esc(m['r'+k])} mΩ, ${esc(m['v'+k])} V`).join(' | '):'Chưa có số đo'}</div>
+      <span class="kq">${esc(kl||'Chưa đủ dữ liệu')}</span><small>${d?(d.r1?'Đã đo kỳ này':'Không đo được kỳ này'):'Chưa đo kỳ này'}${m&&m.ky!=ky?', số của kỳ '+m.ky:''}</small></div>`).join('')||'<p>Không có tủ nào.</p>';
   };list();
+  app.oninput=null;
+  app.querySelectorAll('.the').forEach(b=>b.onclick=()=>{loc=b.dataset.k;home()});
   $('tim').oninput=e=>{tim=e.target.value;list()};
   $('ds').onclick=e=>{const c=e.target.closest('.tu');if(c)mo(c.dataset.id)};
   $('ky').onchange=e=>{if(e.target.value){ky=e.target.value;home()}};
   $('s').onclick=()=>caiDat();
+  $('cp').onclick=()=>prompt('Sao chép link này, gửi sang điện thoại, mở bằng Safari rồi Thêm vào MH chính. Không gửi cho người khác.',location.href);
   $('x').onclick=e=>busy(e.target,async()=>{const r=await api('xuat',{ky});$('link').innerHTML=`<p><a href="${r.url}" target="_blank">Tải file Excel</a></p>`});
   $('c').onclick=e=>busy(e.target,async()=>{
     const {n}=await api('clean',{});
@@ -74,16 +106,8 @@ function mo(id){
   <button id="luu">Lưu</button><button class="phu" id="bo">Không đo được kỳ này</button>`;
   scrollTo(0,0);
   const xet=()=>{
-    const loai=$('loai').value,ah=+(loai.match(/(\d+)Ah/)||[])[1];let max=-1,thieu=false;
-    for(const k of[1,2]){
-      const r=+num($('r'+k).value),v=+num($('v'+k).value);if(!r&&!v)continue;
-      const goc=ah==100?(reset?0:+t['b'+k]):REF[ah];
-      let m=v<12?2:v<12.6?1:0;
-      if(goc)m=Math.max(m,r>goc*1.5?2:r>goc*1.25?1:0);
-      else if(ah!=100||!(r>0&&r<30))thieu=true;
-      max=Math.max(max,m);
-    }
-    const kl=max<0?'':max==0&&thieu?'Chưa đủ cơ sở':TEN[max];
+    const x={};for(const k of['r1','v1','r2','v2'])x[k]=num($(k).value);
+    const kl=danhGia($('loai').value,x,t,reset);
     $('kq').textContent=kl;$('kq').className='kq l'+TEN.indexOf(kl);return kl;
   };
   app.oninput=xet;xet();
