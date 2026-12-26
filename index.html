@@ -16,6 +16,12 @@ small{display:block;opacity:.75}.kq{color:var(--c);font-weight:700}label{display
 .the strong{display:block;font-size:32px;color:var(--c,var(--ink))}.chon{outline:3px solid var(--act)}
 .thanh{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.thanh i{display:block;height:100%;background:var(--ok)}
 #ds{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px}#ds .tu{margin:0;border-radius:8px;cursor:pointer}
+.dau{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.nhan{background:var(--c,var(--line));color:var(--card);border-radius:6px;padding:2px 8px;font-size:14px;font-weight:700;white-space:nowrap}
+.tag{background:var(--bad);color:var(--card);border-radius:6px;padding:2px 10px;font-weight:700}
+table{width:100%;border-collapse:collapse;margin:6px 0;font-size:19px;font-variant-numeric:tabular-nums}td,th{border:1px solid var(--line);padding:4px 8px;text-align:right}th{font-size:14px;font-weight:600}
+.gc{border-top:1px dashed var(--line);padding:6px 0;white-space:pre-wrap}
+.o{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
 </style></head><body><h2>Accu VH1</h2><div id="app"></div>
 <script>
 const $=id=>document.getElementById(id),app=$('app');
@@ -57,13 +63,14 @@ function danhGia(loai,x,t,reset){
   return max<0?'':max==0&&thieu?'Chưa đủ cơ sở':TEN[max];
 }
 let loc='all';
+const tag=x=>x&&x!='Bình thường'?`<span class="tag">${esc(x)}</span>`:'<small>Bình thường</small>';
 function home(){
   const all=D.tu.map(t=>{
     const d=rec(t.id,ky),m=D.ds.filter(x=>x.id==t.id&&x.ky<=ky&&x.r1).sort((a,b)=>b.ky.localeCompare(a.ky))[0];
     const kl=m?danhGia(t.loai,m,t):'';
     return {t,d,m,kl,muc:TEN.indexOf(kl)};
   });
-  const nhom={all:['Tổng số tủ',()=>true,''],chua:['Chưa đo kỳ này',x=>!x.d,''],bad:['Không đạt',x=>x.muc==2,'l2'],warn:['Theo dõi',x=>x.muc==1,'l1'],ok:['Đạt',x=>x.muc==0,'l0'],khac:['Chưa đủ dữ liệu',x=>x.muc<0,'']};
+  const nhom={all:['Tổng số tủ',()=>true,''],chua:['Chưa đo kỳ này',x=>!x.d,''],bad:['Không đạt',x=>x.muc==2,'l2'],warn:['Theo dõi',x=>x.muc==1,'l1'],ok:['Đạt',x=>x.muc==0,'l0'],khac:['Chưa đủ dữ liệu',x=>x.muc<0,''],tag:['TAG',x=>x.t.trangthai=='TAG','l2'],f:['F',x=>x.t.trangthai=='F','l1']};
   const done=all.filter(x=>x.d&&x.d.r1).length,skip=all.filter(x=>x.d&&!x.d.r1).length;
   app.innerHTML=`<div class="row"><input type="month" id="ky" value="${ky}" aria-label="Kỳ đo"><input id="tim" placeholder="Tìm tủ, địa chỉ" value="${esc(tim)}"></div>
   <p><b>Đã đo ${done}/${all.length} tủ</b>${skip?', không đo được '+skip:''}</p><div class="thanh"><i style="width:${done/all.length*100}%"></i></div>
@@ -72,9 +79,14 @@ function home(){
   <div class="o"><button id="x">Xuất biên bản Excel</button><button class="phu" id="c">Dọn ảnh cũ</button><button class="phu" id="cp">Sao chép link cho điện thoại</button><button class="phu" id="s">Đổi link kết nối</button></div><div id="link"></div>`;
   const list=()=>{
     $('ds').innerHTML=all.filter(nhom[loc][1]).filter(x=>(x.t.ten+x.t.diachi).toLowerCase().includes(tim.toLowerCase()))
-    .sort((a,b)=>!!a.d-!!b.d||b.muc-a.muc).map(({t,d,m,kl,muc})=>`<div class="tu ${muc<0?'':'l'+muc}" data-id="${t.id}"><b>${esc(t.ten)}</b><small>${esc(t.loai||'Chưa rõ loại accu')}</small>
-      <div>${m?[1,2].filter(k=>m['r'+k]).map(k=>`${esc(m['r'+k])} mΩ, ${esc(m['v'+k])} V`).join(' | '):'Chưa có số đo'}</div>
-      <span class="kq">${esc(kl||'Chưa đủ dữ liệu')}</span><small>${d?(d.r1?'Đã đo kỳ này':'Không đo được kỳ này'):'Chưa đo kỳ này'}${m&&m.ky!=ky?', số của kỳ '+m.ky:''}</small></div>`).join('')||'<p>Không có tủ nào.</p>';
+    .sort((a,b)=>!!a.d-!!b.d||b.muc-a.muc).map(({t,d,m,kl,muc})=>{const g=D.nk.filter(n=>n.id==t.id).pop();
+    return `<div class="tu ${muc<0?'':'l'+muc}" data-id="${t.id}">
+    <div class="dau"><b>${esc(t.ten)}</b><span class="nhan">${esc(kl||'Chưa đủ dữ liệu')}</span></div>
+    <div class="dau"><span>${t.khoa?'🔑 '+esc(t.khoa):''}</span>${tag(t.trangthai)}</div>
+    <small>Ngày đo: ${esc(m?m.ngay||'báo cáo kỳ '+m.ky:'chưa có')}${d?'':' (chưa đo kỳ này)'}</small>
+    <table><tr><th></th><th>mΩ</th><th>Volt</th></tr>${[1,2].map(k=>`<tr><th>Accu ${k}</th><td>${esc(m&&m['r'+k]||'–')}</td><td>${esc(m&&m['v'+k]||'–')}</td></tr>`).join('')}</table>
+    ${(d&&d.tinhtrang)||(m&&m.tinhtrang)?`<div>Tình trạng: ${esc((d&&d.tinhtrang)||m.tinhtrang)}</div>`:''}
+    ${g?`<div class="gc">${esc(g.noidung)}<small>${esc(g.luc)}</small></div>`:''}</div>`}).join('')||'<p>Không có tủ nào.</p>';
   };list();
   app.oninput=null;
   app.querySelectorAll('.the').forEach(b=>b.onclick=()=>{loc=b.dataset.k;home()});
@@ -96,14 +108,20 @@ function mo(id){
   const anh=JSON.parse(d.anh||'[]');photos=[];let reset=false;
   gps=new Promise(ok=>navigator.geolocation.getCurrentPosition(async p=>{const lat=p.coords.latitude.toFixed(6),lng=p.coords.longitude.toFixed(6);let a='';try{a=await api('diachi',{lat,lng})}catch(e){}ok([a,lat+', '+lng].filter(Boolean))},()=>ok(['Không lấy được GPS']),{enableHighAccuracy:true,timeout:15000}));
   const o=(k,n)=>`<label>${n}<input inputmode="decimal" id="${k}" value="${esc(d[k])}" placeholder="Trước: ${esc(cu[k]||'chưa có')}"></label>`;
-  app.innerHTML=`<button class="phu" id="ve">Về danh sách</button><h3>${esc(t.ten)}</h3><small>${esc(t.diachi)}</small>
+  app.innerHTML=`<button class="phu" id="ve">Về danh sách</button><h3>${esc(t.ten)}</h3><small>${esc(t.diachi)}</small>${t.khoa?`<p>🔑 Chìa khóa ${esc(t.khoa)}</p>`:''}
+  <label>Trạng thái tủ<select id="st">${['Bình thường','TAG','F'].map(x=>`<option ${x==t.trangthai?'selected':''}>${x}</option>`).join('')}</select></label>
   <label>Loại accu<select id="loai">${LOAI.map(l=>`<option value="${l}" ${l==t.loai?'selected':''}>${l||'Chưa rõ'}</option>`).join('')}</select></label>
   ${[1,2].map(k=>`<div class="row">${o('r'+k,'Accu '+k+': mΩ')}${o('v'+k,'Điện áp (V)')}</div>`).join('')}
   <p class="kq" id="kq"></p><button class="phu" id="rs">Đã thay accu, đặt lại số gốc</button>
   <label>Tình trạng<textarea id="tt">${esc(d.tinhtrang??'Bình thường')}</textarea></label>
   <label>Chụp hình (đã lưu ${anh.length}/5)<input type="file" id="f" accept="image/*" capture="environment"></label><label>Chọn ảnh từ thư viện (ảnh Timestamp, giữ nguyên dấu)<input type="file" id="tv" accept="image/*" multiple></label><div id="anh"></div>
   <p>${anh.map((a,i)=>`<a target="_blank" href="https://drive.google.com/file/d/${a}/view">Hình ${i+1}</a>`).join(' ')}</p>
-  <button id="luu">Lưu</button><button class="phu" id="bo">Không đo được kỳ này</button>`;
+  <button id="luu">Lưu</button><button class="phu" id="bo">Không đo được kỳ này</button>
+  <h3>Nhật ký tủ</h3><textarea id="gc" rows="3" placeholder="Ghi chú mới"></textarea><button id="lg">Thêm ghi chú</button><div id="nk"></div>`;
+  const nk=()=>$('nk').innerHTML=D.nk.filter(n=>n.id==id).reverse().map(n=>`<div class="gc">${esc(n.noidung)}<small>${esc(n.luc)}</small></div>`).join('')||'<p>Chưa có ghi chú.</p>';
+  nk();
+  $('st').onchange=async e=>{try{D=await api('ghichu',{id,trangthai:e.target.value});alert('Đã lưu trạng thái.')}catch(x){alert('Chưa lưu được trạng thái: '+x.message)}};
+  $('lg').onclick=e=>{const v=$('gc').value.trim();if(v)busy(e.target,async()=>{D=await api('ghichu',{id,noidung:v});$('gc').value='';nk()})};
   scrollTo(0,0);
   const xet=()=>{
     const x={};for(const k of['r1','v1','r2','v2'])x[k]=num($(k).value);
